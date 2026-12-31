@@ -1,8 +1,11 @@
 package io.github.viicslen.permafrost.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,8 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import io.github.viicslen.permafrost.R
 import io.github.viicslen.permafrost.engine.AccessProblem
+import io.github.viicslen.permafrost.engine.EngineClient
+
+private const val SHIZUKU_WEBSITE = "https://shizuku.rikka.app"
 
 private data class ProblemText(@param:StringRes val title: Int, @param:StringRes val body: Int)
 
@@ -38,12 +45,50 @@ private fun AccessProblem.text() = when (this) {
     -> ProblemText(R.string.problem_disconnected, R.string.problem_disconnected_body)
 }
 
+private class Action(@param:StringRes val label: Int, val onClick: () -> Unit)
+
+private fun AccessProblem.actions(context: Context, onRetry: () -> Unit): List<Action> {
+    val retry = Action(R.string.try_again, onRetry)
+    fun open(@StringRes label: Int, intent: Intent) = Action(label) {
+        try {
+            context.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            // The phone may have no browser.
+            Log.w("PermafrostStatus", "Nothing can open $intent", e)
+        }
+    }
+    return when (this) {
+        AccessProblem.SHIZUKU_MISSING ->
+            listOf(open(R.string.get_shizuku, Intent(Intent.ACTION_VIEW, SHIZUKU_WEBSITE.toUri())), retry)
+        AccessProblem.SHIZUKU_STOPPED,
+        AccessProblem.SHIZUKU_DENIED,
+        -> {
+            val packageManager = context.packageManager
+            val shizuku = EngineClient.shizukuPackages(packageManager)
+                .firstNotNullOfOrNull(packageManager::getLaunchIntentForPackage)
+            listOfNotNull(shizuku?.let { open(R.string.open_shizuku, it) }, retry)
+        }
+        AccessProblem.SERVICE_OFF -> listOf(
+            open(R.string.open_settings, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)),
+            open(
+                R.string.app_info,
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+            ),
+        )
+        AccessProblem.NOT_SET_UP,
+        AccessProblem.ROOT_DENIED,
+        AccessProblem.DISCONNECTED,
+        -> listOf(retry)
+    }
+}
+
 @Composable
 fun ProblemCard(problem: AccessProblem, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val text = problem.text()
     val colors = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val isServiceOff = problem == AccessProblem.SERVICE_OFF
+    val actions = problem.actions(LocalContext.current, onRetry)
+    val primary = actions.first()
+    val secondary = actions.getOrNull(1)
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -56,19 +101,16 @@ fun ProblemCard(problem: AccessProblem, onRetry: () -> Unit, modifier: Modifier 
                 Text(stringResource(text.body), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = {
-                            if (isServiceOff) context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) else onRetry()
-                        },
+                        onClick = primary.onClick,
                         shapes = ButtonDefaults.shapes(),
                         colors = ButtonDefaults.buttonColors(colors.error, colors.onError),
-                    ) { Text(stringResource(if (isServiceOff) R.string.open_settings else R.string.try_again)) }
-                    if (isServiceOff) {
-                        val appInfo = Uri.fromParts("package", context.packageName, null)
+                    ) { Text(stringResource(primary.label)) }
+                    if (secondary != null) {
                         TextButton(
-                            onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appInfo)) },
+                            onClick = secondary.onClick,
                             shapes = ButtonDefaults.shapes(),
                             colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
-                        ) { Text(stringResource(R.string.app_info)) }
+                        ) { Text(stringResource(secondary.label)) }
                     }
                 }
             }

@@ -94,8 +94,7 @@ class InstalledApps(private val context: Context) {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
             PackageManager.MATCH_DEFAULT_ONLY,
         )?.let { put(it.activityInfo.packageName, Protection.HOME) }
-        runCatching { packageManager.getPermissionInfo(EngineClient.SHIZUKU_PERMISSION, 0) }.getOrNull()
-            ?.let { put(it.packageName, Protection.ACCESS) }
+        EngineClient.shizukuPackages(packageManager).forEach { put(it, Protection.ACCESS) }
         put(context.packageName, Protection.PERMAFROST)
     }
 }

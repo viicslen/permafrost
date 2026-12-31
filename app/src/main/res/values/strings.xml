@@ -30,6 +30,8 @@
     <string name="problem_disconnected_body">Frozen apps stay frozen. Reconnect to change them.</string>
     <string name="problem_service_off">Permafrost’s accessibility service is off</string>
     <string name="problem_service_off_body">Turn on Permafrost in Android’s accessibility settings. If Android blocks it, open App Info, tap ⋮, then Allow Restricted Settings. Android always blocks it while Advanced Protection is on.</string>
+    <string name="get_shizuku">Get Shizuku</string>
+    <string name="open_shizuku">Open Shizuku</string>
     <string name="open_settings">Open Settings</string>
     <string name="app_info">App Info</string>
     <string name="try_again">Try Again</string>

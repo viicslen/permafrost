@@ -112,7 +112,7 @@ class EngineClient(private val context: Context) {
     private fun connectShizuku() {
         if (state.value is EngineState.Ready) return
         if (!Shizuku.pingBinder()) {
-            return fail(if (isShizukuInstalled()) AccessProblem.SHIZUKU_STOPPED else AccessProblem.SHIZUKU_MISSING)
+            return fail(if (shizukuPackages(context.packageManager).isEmpty()) AccessProblem.SHIZUKU_MISSING else AccessProblem.SHIZUKU_STOPPED)
         }
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
             fail(AccessProblem.SHIZUKU_DENIED)
@@ -127,10 +127,6 @@ class EngineClient(private val context: Context) {
             .version(BuildConfig.VERSION_CODE)
         Shizuku.bindUserService(args, Connection(Access.SHIZUKU).also { connection = it })
     }
-
-    /** Checks the permission Shizuku declares, because forks use their own package name. */
-    private fun isShizukuInstalled() =
-        runCatching { context.packageManager.getPermissionInfo(SHIZUKU_PERMISSION, 0) }.isSuccess
 
     private fun fail(problem: AccessProblem) {
         mutableState.value = EngineState.Unavailable(problem)
@@ -151,6 +147,20 @@ class EngineClient(private val context: Context) {
 
     companion object {
         private const val EXIT_DELAY_MILLIS = 1_000L
-        const val SHIZUKU_PERMISSION = "moe.shizuku.manager.permission.API_V23"
+        private const val SHIZUKU_PERMISSION = "moe.shizuku.manager.permission.API_V23"
+
+        private const val SHIZUKU_ACTIVITY = "moe.shizuku.manager.MainActivity"
+
+        /**
+         * Forks use their own package name, so this looks for what they keep. Some also install a second
+         * app under Shizuku's name, which owns the permission but has no screen.
+         */
+        fun shizukuPackages(packageManager: PackageManager): Set<String> {
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val managers = packageManager.queryIntentActivities(launcher, 0).map { it.activityInfo }
+                .filter { it.name == SHIZUKU_ACTIVITY }.map { it.packageName }
+            val owner = runCatching { packageManager.getPermissionInfo(SHIZUKU_PERMISSION, 0).packageName }.getOrNull()
+            return (managers + listOfNotNull(owner)).toSet()
+        }
     }
 }
