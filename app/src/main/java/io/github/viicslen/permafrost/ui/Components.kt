@@ -166,6 +166,8 @@ fun SwitchRow(
                 } else {
                     null
                 },
+                // The default icon color can match the thumb in high-contrast or custom palettes.
+                colors = SwitchDefaults.colors(checkedIconColor = MaterialTheme.colorScheme.primary),
             )
         },
         content = { Text(title) },
