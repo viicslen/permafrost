@@ -15,7 +15,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/images/apps.webp" width="24%" alt="The app list, with frozen apps in gray">
+  <img src="docs/images/apps.webp" width="24%" alt="A grid of apps, with the frozen ones in gray">
   <img src="docs/images/sheet.webp" width="24%" alt="Options for one frozen app">
   <img src="docs/images/activity.webp" width="24%" alt="A log of frozen apps that tried to start">
   <img src="docs/images/settings.webp" width="24%" alt="Settings for access, automatic freezing and new apps">
@@ -86,4 +86,5 @@ It follows Android's event log instead of checking on a timer, so it stays idle 
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The app includes the [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex) font under the
+[SIL Open Font License](app/src/main/assets/licenses/GoogleSansFlex-OFL.txt).

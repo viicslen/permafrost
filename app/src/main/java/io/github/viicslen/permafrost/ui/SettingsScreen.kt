@@ -4,132 +4,127 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.viicslen.permafrost.R
 import io.github.viicslen.permafrost.data.Access
 import io.github.viicslen.permafrost.data.NewApps
 import io.github.viicslen.permafrost.data.Settings
 import io.github.viicslen.permafrost.engine.EngineState
 import io.github.viicslen.permafrost.engine.WatcherMode
+import kotlinx.coroutines.launch
 
-private val lockDelays = listOf(0, 1, 5, 15)
+private val lockDelays = listOf(
+    Option(0, R.string.delay_none),
+    Option(1, R.string.delay_1),
+    Option(5, R.string.delay_5),
+    Option(15, R.string.delay_15),
+)
+
+private val accessOptions = listOf(
+    Option(Access.ROOT, R.string.access_root, R.drawable.ic_terminal),
+    Option(Access.SHIZUKU, R.string.access_shizuku, R.drawable.ic_shield_person),
+    Option(Access.BASIC, R.string.access_basic, R.drawable.ic_touch_app),
+)
+
+private val newAppsOptions = listOf(
+    Option(NewApps.ADD, R.string.new_apps_add),
+    Option(NewApps.ASK, R.string.new_apps_ask),
+    Option(NewApps.SKIP, R.string.new_apps_skip),
+)
+
+private val watcherOptions = listOf(
+    Option(WatcherMode.OFF, R.string.watcher_off),
+    Option(WatcherMode.LOG, R.string.watcher_log),
+    Option(WatcherMode.STOP, R.string.watcher_stop),
+)
 
 @Composable
 fun SettingsScreen(state: UiState, viewModel: PermafrostViewModel) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val settings = state.settings
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(title = { Text(stringResource(R.string.tab_settings)) }, scrollBehavior = scroll)
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        ) {
-            SectionHeader(stringResource(R.string.settings_access))
-            Choice(
-                options = Access.entries - Access.UNSET,
-                selected = settings.access,
-                label = { stringResource(it.label()) },
-                onSelect = viewModel::chooseAccess,
-            )
-            when (val engine = state.engine) {
-                is EngineState.Ready -> Caption(engine.text())
-                is EngineState.Unavailable -> ProblemCard(engine.problem, viewModel::reconnect, Modifier.padding(top = 8.dp))
-                EngineState.Connecting -> LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+    val caption = when (val engine = state.engine) {
+        is EngineState.Ready -> engine.text()
+        is EngineState.Unavailable -> stringResource(R.string.settings_not_connected)
+        EngineState.Connecting -> stringResource(R.string.settings_connecting)
+    }
+    Page(stringResource(R.string.tab_settings), caption, maxWidth = 640.dp) {
+        wide("access") {
+            Column {
+                SectionHeader(stringResource(R.string.settings_access))
+                (state.engine as? EngineState.Unavailable)?.let {
+                    ProblemCard(it.problem, viewModel::reconnect, Modifier.padding(bottom = 8.dp))
+                }
+                CardGroup {
+                    ChoiceCard(accessOptions, settings.access, stringResource(settings.access.body()), viewModel::chooseAccess)
+                }
             }
-
-            if (!state.isBasic) AutomaticSection(settings, viewModel)
+        }
+        if (!state.isBasic) wide("automatic") { AutomaticSection(settings, viewModel) }
+        wide("new_apps") {
             NewAppsSection(settings.newApps, state.isBasic) { choice -> viewModel.change { it.copy(newApps = choice) } }
-
-            if (!state.isBasic) WatcherSection(settings.watcher, viewModel)
+        }
+        if (!state.isBasic) {
+            wide("watcher") {
+                Column {
+                    SectionHeader(stringResource(R.string.settings_watcher))
+                    CardGroup {
+                        ChoiceCard(
+                            options = watcherOptions,
+                            selected = settings.watcher,
+                            caption = stringResource(settings.watcher.body()),
+                            onSelect = { mode -> viewModel.change { it.copy(watcher = mode) } },
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun AutomaticSection(settings: Settings, viewModel: PermafrostViewModel) {
-    SectionHeader(stringResource(R.string.settings_automatic))
-    val rows = if (settings.freezeOnLock) 3 else 1
-    SwitchRow(
-        title = stringResource(R.string.freeze_on_lock),
-        body = stringResource(R.string.freeze_on_lock_body),
-        checked = settings.freezeOnLock,
-        index = 0,
-        count = rows,
-    ) { on -> viewModel.change { it.copy(freezeOnLock = on) } }
-    if (settings.freezeOnLock) {
-        SwitchRow(
-            title = stringResource(R.string.skip_active),
-            body = stringResource(R.string.skip_active_body),
-            checked = settings.skipActive,
-            index = 1,
-            count = rows,
-        ) { on -> viewModel.change { it.copy(skipActive = on) } }
-        SegmentedListItem(
-            shapes = ListItemDefaults.segmentedShapes(2, rows),
-            colors = quietListColors(),
-            supportingContent = {
-                Choice(
-                    options = lockDelays,
-                    selected = settings.lockDelayMinutes,
-                    label = {
-                        if (it == 0) stringResource(R.string.delay_none) else stringResource(R.string.delay_minutes, it)
-                    },
-                    onSelect = { minutes -> viewModel.change { it.copy(lockDelayMinutes = minutes) } },
-                )
-            },
-            content = { Text(stringResource(R.string.lock_delay)) },
-        )
+    Column {
+        SectionHeader(stringResource(R.string.settings_automatic))
+        CardGroup {
+            SwitchRow(
+                icon = R.drawable.ic_lock_clock,
+                title = stringResource(R.string.freeze_on_lock),
+                body = stringResource(R.string.freeze_on_lock_body),
+                checked = settings.freezeOnLock,
+            ) { on -> viewModel.change { it.copy(freezeOnLock = on) } }
+            AnimatedVisibility(settings.freezeOnLock) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SwitchRow(
+                        icon = R.drawable.ic_play_circle,
+                        title = stringResource(R.string.skip_active),
+                        body = stringResource(R.string.skip_active_body),
+                        checked = settings.skipActive,
+                    ) { on -> viewModel.change { it.copy(skipActive = on) } }
+                    ChoiceCard(
+                        options = lockDelays,
+                        selected = settings.lockDelayMinutes,
+                        caption = null,
+                        onSelect = { minutes -> viewModel.change { it.copy(lockDelayMinutes = minutes) } },
+                        title = stringResource(R.string.lock_delay),
+                    )
+                }
+            }
+        }
     }
-}
-
-@Composable
-private fun WatcherSection(selected: WatcherMode, viewModel: PermafrostViewModel) {
-    SectionHeader(stringResource(R.string.settings_watcher))
-    Choice(
-        options = WatcherMode.entries,
-        selected = selected,
-        label = { stringResource(it.label()) },
-        onSelect = { mode -> viewModel.change { it.copy(watcher = mode) } },
-    )
-    Caption(stringResource(selected.body()))
 }
 
 @Composable
@@ -142,32 +137,24 @@ private fun NewAppsSection(selected: NewApps, isBasic: Boolean, onSelect: (NewAp
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { canNotify = it }
 
-    SectionHeader(stringResource(R.string.settings_new_apps))
-    Choice(
-        options = NewApps.entries,
-        selected = selected,
-        label = { stringResource(it.label()) },
-        onSelect = { choice ->
-            if (choice == NewApps.ASK && !canNotify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            onSelect(choice)
-        },
-    )
-    val body = if (selected == NewApps.ASK && !canNotify) R.string.new_apps_ask_blocked else selected.body(isBasic)
-    Caption(stringResource(body))
+    Column {
+        SectionHeader(stringResource(R.string.settings_new_apps))
+        CardGroup {
+            val body = if (selected == NewApps.ASK && !canNotify) R.string.new_apps_ask_blocked else selected.body(isBasic)
+            ChoiceCard(newAppsOptions, selected, stringResource(body), onSelect = { choice ->
+                if (choice == NewApps.ASK && !canNotify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                onSelect(choice)
+            })
+        }
+    }
 }
 
-private fun Access.label() = when (this) {
-    Access.UNSET, Access.BASIC -> R.string.access_basic
-    Access.ROOT -> R.string.access_root
-    Access.SHIZUKU -> R.string.access_shizuku
-}
-
-private fun NewApps.label() = when (this) {
-    NewApps.ADD -> R.string.new_apps_add
-    NewApps.ASK -> R.string.new_apps_ask
-    NewApps.SKIP -> R.string.new_apps_skip
+private fun Access.body() = when (this) {
+    Access.UNSET, Access.BASIC -> R.string.access_basic_body
+    Access.ROOT -> R.string.access_root_body
+    Access.SHIZUKU -> R.string.access_shizuku_body
 }
 
 private fun NewApps.body(isBasic: Boolean) = when (this) {
@@ -186,46 +173,8 @@ private fun EngineState.Ready.text() = stringResource(
     },
 )
 
-private fun WatcherMode.label() = when (this) {
-    WatcherMode.OFF -> R.string.watcher_off
-    WatcherMode.LOG -> R.string.watcher_log
-    WatcherMode.STOP -> R.string.watcher_stop
-}
-
 private fun WatcherMode.body() = when (this) {
     WatcherMode.OFF -> R.string.watcher_off_body
     WatcherMode.LOG -> R.string.watcher_log_body
     WatcherMode.STOP -> R.string.watcher_stop_body
-}
-
-@Composable
-private fun Caption(text: String) {
-    Text(
-        text = text,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-/** A connected button group with one selected option. */
-@Composable
-private fun <T> Choice(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        options.forEachIndexed { index, option ->
-            ToggleButton(
-                checked = option == selected,
-                onCheckedChange = { if (option != selected) onSelect(option) },
-                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-            ) { Text(label(option), maxLines = 1) }
-        }
-    }
 }

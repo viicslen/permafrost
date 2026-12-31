@@ -1,23 +1,16 @@
 package io.github.viicslen.permafrost.ui
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -29,44 +22,30 @@ import java.time.Instant
 import java.time.ZoneId
 
 @Composable
-fun ActivityScreen(state: UiState, onClear: () -> Unit) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.tab_activity)) },
-                subtitle = { Text(stringResource(R.string.activity_summary)) },
-                actions = {
-                    if (state.events.isNotEmpty()) {
-                        IconButton(onClick = onClear) { Symbol(R.drawable.ic_delete, stringResource(R.string.clear_activity)) }
-                    }
-                },
-                scrollBehavior = scroll,
-            )
-        },
-    ) { padding ->
+fun ActivityScreen(state: UiState) {
+    Page(stringResource(R.string.tab_activity), stringResource(R.string.activity_summary), maxWidth = 640.dp) {
         if (state.events.isEmpty()) {
-            val watching = state.settings.watcher != WatcherMode.OFF
-            EmptyState(
-                icon = R.drawable.ic_history,
-                title = stringResource(R.string.activity_empty),
-                body = stringResource(if (watching) R.string.activity_empty_body else R.string.activity_off_body),
-                modifier = Modifier.padding(padding),
-            )
-            return@Scaffold
+            wide("empty") {
+                val watching = state.settings.watcher != WatcherMode.OFF
+                EmptyState(
+                    icon = R.drawable.ic_history,
+                    title = stringResource(R.string.activity_empty),
+                    body = stringResource(if (watching) R.string.activity_empty_body else R.string.activity_off_body),
+                )
+            }
+            return@Page
         }
         val days = state.events.asReversed().groupBy { Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate() }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        ) {
-            days.forEach { (day, events) ->
-                item(key = day.toString()) { SectionHeader(DateUtils.getRelativeTimeSpanString(
-                    events.first().time, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS,
-                ).toString()) }
-                itemsIndexed(events) { index, event -> EventRow(event, state.label(event.packageName), index, events.size) }
+        days.forEach { (day, events) ->
+            wide(day.toString()) {
+                SectionHeader(
+                    DateUtils.getRelativeTimeSpanString(
+                        events.first().time, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS,
+                    ).toString(),
+                )
+            }
+            itemsIndexed(events, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, event ->
+                EventRow(event, state.label(event.packageName), index, events.size)
             }
         }
     }
@@ -78,14 +57,17 @@ private fun EventRow(event: StartEvent, label: String, index: Int, count: Int) {
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(index, count),
         colors = quietListColors(),
-        leadingContent = { AppIcon(event.packageName, frozen = event.outcome == StartOutcome.STOPPED) },
-        supportingContent = { Text(causeText(event.cause)) },
-        overlineContent = {
-            Text(
-                text = stringResource(event.outcome.text()),
-                color = if (event.outcome == StartOutcome.GAVE_UP) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        verticalAlignment = Alignment.CenterVertically,
+        leadingContent = { AppIcon(event.packageName, frozen = event.outcome == StartOutcome.STOPPED, 44.dp) },
+        supportingContent = {
+            Column {
+                Text(causeText(event.cause))
+                Text(
+                    text = stringResource(event.outcome.text()),
+                    color = if (event.outcome == StartOutcome.STOPPED) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.error,
+                )
+            }
         },
         trailingContent = { Text(time) },
         content = { Text(label) },

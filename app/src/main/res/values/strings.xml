@@ -36,13 +36,14 @@
     <string name="app_info">App Info</string>
     <string name="try_again">Try Again</string>
 
+    <string name="apps_tagline">Freeze apps, keep their icons</string>
+    <string name="hold_hint">Tap an app for its options, or hold it to freeze or unfreeze it.</string>
+    <string name="hold_hint_basic">Tap an app for its options, or hold it to freeze it.</string>
     <string name="apps_summary">%1$d of %2$d frozen</string>
     <string name="freeze_all">Freeze All</string>
     <string name="unfreeze_all">Unfreeze All</string>
     <string name="freeze">Freeze</string>
     <string name="unfreeze">Unfreeze</string>
-    <string name="freeze_app">Freeze %1$s</string>
-    <string name="unfreeze_app">Unfreeze %1$s</string>
     <string name="section_unfrozen">Unfrozen</string>
     <string name="section_frozen">Frozen</string>
     <string name="add_apps">Add Apps</string>
@@ -62,6 +63,7 @@
     <string name="remove_app_body">Unfreezes the app and restores its background and notification settings</string>
     <string name="remove_app_body_basic">Takes the app off your list</string>
 
+    <string name="picker_tagline">Choose apps to freeze</string>
     <string name="search_apps">Search apps</string>
     <string name="clear_search">Clear search</string>
     <string name="filter_yours">Your Apps</string>
@@ -70,6 +72,10 @@
     <string name="system_warning">Freezing a system app can break parts of your phone. Freeze only apps you recognise.</string>
     <string name="picker_empty">No matching apps</string>
     <string name="select_all">Select All</string>
+    <plurals name="apps_selected">
+        <item quantity="one">%1$d app selected</item>
+        <item quantity="other">%1$d apps selected</item>
+    </plurals>
     <plurals name="freeze_selected">
         <item quantity="one">Freeze %1$d App</item>
         <item quantity="other">Freeze %1$d Apps</item>
@@ -100,13 +106,17 @@
     <string name="settings_access_ready_root">Connected with root</string>
     <string name="settings_access_ready_shizuku">Connected through Shizuku</string>
     <string name="settings_access_ready_shizuku_root">Connected through Shizuku with root</string>
-    <string name="settings_access_ready_basic">Connected through accessibility. Apps freeze when you tap Freeze or Freeze All, and opening one unfreezes it.</string>
+    <string name="settings_access_ready_basic">Connected through accessibility</string>
+    <string name="settings_connecting">Connecting…</string>
+    <string name="settings_not_connected">Not connected</string>
     <string name="settings_automatic">Automatic Freezing</string>
     <string name="freeze_on_lock">Freeze When Locked</string>
     <string name="freeze_on_lock_body">Freezes your apps again after the screen turns off</string>
     <string name="lock_delay">Delay</string>
     <string name="delay_none">None</string>
-    <string name="delay_minutes">%1$d min</string>
+    <string name="delay_1">1 min</string>
+    <string name="delay_5">5 min</string>
+    <string name="delay_15">15 min</string>
     <string name="skip_active">Skip Apps in Use</string>
     <string name="skip_active_body">Leaves apps unfrozen while they play media, navigate or download</string>
     <string name="settings_new_apps">New Apps</string>
