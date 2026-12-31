@@ -31,6 +31,9 @@ adb shell content query --uri content://io.github.viicslen.permafrost.dummy
 changelog, based on the commit messages. Merging it tags the release, then CI builds the signed APK and attaches it.
 Never edit `version.txt` or `CHANGELOG.md` by hand.
 
+CI doesn't run on release PRs, so the required check stays pending and only an admin can merge them:
+`gh pr merge <number> --squash --admin`.
+
 CI signs with two repository secrets: `SIGNING_KEY` (`release.p12` in base64) and `SIGNING_PROPERTIES` (the contents
 of `keystore.properties`).
 
