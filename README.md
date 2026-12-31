@@ -46,9 +46,20 @@ Release builds are signed with the key in `$XDG_DATA_HOME/android/permafrost/` (
 holds `release.p12` and a `keystore.properties` with `storeFile`, `keyAlias` and `password`. Without it they
 come out unsigned. Losing the key means the app can never be updated without reinstalling it.
 
-Debug builds install as a separate app, "Permafrost Debug". Don't let both manage the same apps.
-
 The flake accepts the [Android SDK licence](https://developer.android.com/studio/terms).
+
+## Releasing
+
+[release-please](https://github.com/googleapis/release-please) keeps a release PR open with the next version and
+changelog, based on the commit messages. Merging it tags the release, then CI builds the signed APK and attaches it.
+Never edit `version.txt` or `CHANGELOG.md` by hand.
+
+CI signs with two repository secrets: `SIGNING_KEY` (`release.p12` in base64) and `SIGNING_PROPERTIES` (the contents
+of `keystore.properties`).
+
+## Testing
+
+Debug builds install as a separate app, "Permafrost Debug". Don't let both manage the same apps.
 
 `uiautomator` turns off accessibility services while it runs, so use screenshots to test Basic mode.
 

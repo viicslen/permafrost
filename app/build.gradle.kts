@@ -17,6 +17,9 @@ val signingDirectory = providers.environmentVariable("PERMAFROST_SIGNING")
 val signing = providers.fileContents(layout.file(provider { signingDirectory.resolve("keystore.properties") }))
     .asText.map { text -> Properties().apply { load(text.reader()) } }.orNull
 
+// release-please updates this file.
+val appVersion = providers.fileContents(rootProject.layout.projectDirectory.file("version.txt")).asText.get().trim()
+
 android {
     namespace = "io.github.viicslen.permafrost"
     compileSdk {
@@ -28,8 +31,8 @@ android {
         applicationId = "io.github.viicslen.permafrost"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionName = appVersion
+        versionCode = appVersion.split('.').fold(0) { code, part -> code * 100 + part.toInt() }
     }
 
     signingConfigs {

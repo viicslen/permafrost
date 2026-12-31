@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
+
+  # In this workflow because a release made with GITHUB_TOKEN doesn't start other workflows.
+  apk:
+    name: Attach APK
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Build signed APK
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PROPERTIES: ${{ secrets.SIGNING_PROPERTIES }}
+        run: |
+          export PERMAFROST_SIGNING="$RUNNER_TEMP/signing"
+          mkdir -m 700 "$PERMAFROST_SIGNING"
+          trap 'rm -rf "$PERMAFROST_SIGNING"' EXIT
+          base64 -d <<< "$SIGNING_KEY" > "$PERMAFROST_SIGNING/release.p12"
+          printf '%s\n' "$SIGNING_PROPERTIES" > "$PERMAFROST_SIGNING/keystore.properties"
+          ./gradlew :app:assembleRelease
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Gradle names an unsigned build differently, so this fails instead of publishing one.
+        run: |
+          mv app/build/outputs/apk/release/app-release.apk "permafrost-$TAG.apk"
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs "permafrost-$TAG.apk"
+          gh release upload "$TAG" "permafrost-$TAG.apk" --clobber
