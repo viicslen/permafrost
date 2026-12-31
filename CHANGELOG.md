@@ -26,3 +26,4 @@
 ### Bug Fixes
 
 * stop frozen apps that started before the engine ([08ab99c](https://github.com/viicslen/permafrost/commit/08ab99c9d70c59c51970b71a819580332f2f5df2))
+
