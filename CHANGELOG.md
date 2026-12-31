@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/viicslen/permafrost/compare/v0.1.0...v0.2.0) (2026-12-31)
+
+
+### Features
+
+* redesign the interface ([430eeba](https://github.com/viicslen/permafrost/commit/430eebae2e5d1078ae6e6bd757671afbf887d124))
+
+
+### Bug Fixes
+
+* keep the switch checkmark visible in every color theme ([b237a63](https://github.com/viicslen/permafrost/commit/b237a638038c7bbcabf7d2a7ddc744a175314db5))
+* make Basic mode reliable on slow phones ([b2249c5](https://github.com/viicslen/permafrost/commit/b2249c52c35a5a431899615ed02eeb6f41bffa8e))
+
 ## 0.1.0 (2026-12-31)
 
 
