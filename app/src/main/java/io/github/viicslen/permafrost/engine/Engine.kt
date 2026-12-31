@@ -30,6 +30,7 @@ open class Engine(private val context: Context, private val userId: Int) : IEngi
     @Volatile private var watchedUids = emptyMap<Int, String>()
     @Volatile private var listener: IEngineListener? = null
     @Volatile private var budget = StopBudget()
+    @Volatile private var configured = false
 
     init {
         Runtime.getRuntime().addShutdownHook(Thread { attempt("restore apps") { restoreIfUninstalled() } })
@@ -49,6 +50,8 @@ open class Engine(private val context: Context, private val userId: Int) : IEngi
         watchedUids = parsed.packages.mapNotNull { name ->
             runCatching { context.packageManager.getPackageUid(name, 0) to name }.getOrNull()
         }.toMap()
+        if (!configured) worker.post(::stopLeftovers)
+        configured = true
     }
 
     override fun setListener(listener: IEngineListener?) {
@@ -117,10 +120,17 @@ open class Engine(private val context: Context, private val userId: Int) : IEngi
         if (power.isInteractive) return
         budget = StopBudget()
         val current = config
-        val (frozen, unfrozen) = current.autoFreezePackages.partition(::isSuspended)
-        // Frozen apps can still be running if the watcher gave up on them.
-        if (current.watcher == WatcherMode.STOP) frozen.filter(runningPackages()::contains).forEach(::forceStop)
-        unfrozen.filterNot { current.skipActive && hasForegroundService(it) }.forEach(::freezeOne)
+        stopLeftovers()
+        current.autoFreezePackages.filterNot(::isSuspended)
+            .filterNot { current.skipActive && hasForegroundService(it) }
+            .forEach(::freezeOne)
+    }
+
+    /** Frozen apps can be running if the watcher gave up on them, or if they started before the engine did. */
+    private fun stopLeftovers() {
+        if (config.watcher != WatcherMode.STOP) return
+        val running = runningPackages()
+        config.packages.filter { it in running && isSuspended(it) }.forEach(::forceStop)
     }
 
     private fun installedPackages(): Set<String> =
