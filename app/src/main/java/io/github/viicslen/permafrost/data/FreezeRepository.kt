@@ -3,6 +3,7 @@ package io.github.viicslen.permafrost.data
 import android.content.Context
 import android.os.RemoteException
 import io.github.viicslen.permafrost.engine.AccessProblem
+import io.github.viicslen.permafrost.engine.BasicEngine
 import io.github.viicslen.permafrost.engine.EngineClient
 import io.github.viicslen.permafrost.engine.EngineJson
 import io.github.viicslen.permafrost.engine.EngineState
@@ -10,6 +11,7 @@ import io.github.viicslen.permafrost.engine.IEngine
 import io.github.viicslen.permafrost.engine.IEngineListener
 import io.github.viicslen.permafrost.engine.Inspection
 import io.github.viicslen.permafrost.engine.StartEvent
+import io.github.viicslen.permafrost.system.ForceStopService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -49,6 +51,7 @@ class FreezeRepository(context: Context, private val scope: CoroutineScope) {
         scope.launch {
             settingsStore.data.map { it.access }.distinctUntilChanged().collect(client::connect)
         }
+        scope.launch { ForceStopService.current.collect { client.onForceStopServiceChanged() } }
         scope.launch {
             engineState.collectLatest { state ->
                 if (state == EngineState.Unavailable(AccessProblem.DISCONNECTED)) {
@@ -79,6 +82,25 @@ class FreezeRepository(context: Context, private val scope: CoroutineScope) {
         settingsStore.updateData { change(it) }
     }
 
+    suspend fun chooseAccess(access: Access) {
+        if (access == Access.BASIC) restoreForBasic()
+        update { it.copy(access = access) }
+    }
+
+    /** Basic mode can't undo what root and Shizuku did, so it is undone while they still can. */
+    private suspend fun restoreForBasic() = changes.withLock {
+        withEngineOrNull {
+            val apps = settingsStore.data.first().apps
+            unfreeze(apps.map { it.packageName })
+            apps.forEach { restoreSettings(it) }
+            update { settings ->
+                settings.copy(
+                    apps = settings.apps.map { it.copy(limitBackground = it.limitedBefore, disabledListeners = emptyList()) },
+                )
+            }
+        }
+    }
+
     /** Adds the apps to the list. Returns the apps that could not be frozen. */
     suspend fun add(packages: List<String>, freezeNow: Boolean = true): List<String> = changes.withLock {
         withEngine {
@@ -91,7 +113,10 @@ class FreezeRepository(context: Context, private val scope: CoroutineScope) {
             // Saved first, so nothing is left frozen without being listed if the engine dies half-way.
             update { it.copy(apps = it.apps + added) }
             if (!freezeNow) return@withEngine emptyList()
-            freeze(packages).also { failed -> added.filter { it.packageName in failed }.forEach { release(it) } }
+            val failed = freeze(packages)
+            // In basic mode a failure only means that someone interrupted it.
+            if (this !is BasicEngine) added.filter { it.packageName in failed }.forEach { release(it) }
+            failed
         }
     }
 
@@ -143,9 +168,13 @@ class FreezeRepository(context: Context, private val scope: CoroutineScope) {
 
     private suspend fun IEngine.release(app: ManagedApp) {
         unfreeze(listOf(app.packageName))
+        restoreSettings(app)
+        update { settings -> settings.copy(apps = settings.apps.filterNot { it.packageName == app.packageName }) }
+    }
+
+    private fun IEngine.restoreSettings(app: ManagedApp) {
         if (app.limitBackground != app.limitedBefore) setBackgroundLimited(app.packageName, app.limitedBefore)
         app.disabledListeners.forEach { setNotificationAccess(it, true) }
-        update { settings -> settings.copy(apps = settings.apps.filterNot { it.packageName == app.packageName }) }
     }
 
     private suspend fun collectEvents() {

@@ -19,7 +19,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.serializer
 
 @Serializable
-enum class Access { UNSET, ROOT, SHIZUKU }
+enum class Access { UNSET, ROOT, SHIZUKU, BASIC }
 
 @Serializable
 enum class NewApps { ADD, ASK, SKIP }

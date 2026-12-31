@@ -1,9 +1,17 @@
 # Permafrost
 
-Freezes Android apps and keeps their icons in the app drawer. Tapping a frozen app offers to unpause it.
-Needs Android 12 or later, and either root or [Shizuku](https://shizuku.rikka.app).
+Freezes Android apps and keeps their icons in the app drawer. Needs Android 12 or later.
 
-## What freezing does
+## Modes
+
+- **Root:** freezes apps when the phone locks and keeps them frozen. Works again by itself after a reboot.
+- **[Shizuku](https://shizuku.rikka.app):** the same without root. Shizuku may need starting again after a reboot.
+- **Basic:** needs neither. An accessibility service taps Force Stop in each app's settings, so it only works
+  while the phone is unlocked and you ask it to. Opening an app unfreezes it.
+
+Android 17 blocks Basic mode while Advanced Protection is on.
+
+## What freezing does with root or Shizuku
 
 1. Suspends the app, so it can't open, notify or play sound.
 2. Force-stops it, so Android doesn't start it for jobs, alarms or push messages.
@@ -18,11 +26,14 @@ watcher covers the gap between the two: a frozen app can run for about 3 seconds
 running when the app is closed. It follows Android's event log for process starts, screen changes and
 package changes, so it never polls. The app only stores settings and shows the interface.
 
-- Both modes suspend as `com.android.shell`, so either can undo what the other froze.
+- Root and Shizuku both suspend as `com.android.shell`, so either can undo what the other froze.
 - The engine waits before stopping an app. Android restarts an app that is stopped while its caller waits.
 - When Permafrost is uninstalled, the engine unfreezes the listed apps, restores their settings and exits.
 - "Limit Background Use" is off by default because it also ends foreground services such as music.
 - The engine outlives app updates, so the app restarts it after every update.
+
+Basic mode has no separate process. `system/ForceStopService.kt` does the work inside the app, and switching to it
+first undoes what the engine did, because it couldn't do that later.
 
 ## Building
 
@@ -38,6 +49,8 @@ come out unsigned. Losing the key means the app can never be updated without rei
 Debug builds install as a separate app, "Permafrost Debug". Don't let both manage the same apps.
 
 The flake accepts the [Android SDK licence](https://developer.android.com/studio/terms).
+
+`uiautomator` turns off accessibility services while it runs, so use screenshots to test Basic mode.
 
 `:dummy` is an app to freeze while testing. This starts it in the background, which the watcher should stop:
 

@@ -13,7 +13,7 @@ import io.github.viicslen.permafrost.R
 object NewAppNotification {
     private const val CHANNEL = "new_apps"
 
-    fun show(context: Context, packageName: String) {
+    fun show(context: Context, packageName: String, isBasic: Boolean) {
         val packageManager = context.packageManager
         val app = try {
             packageManager.getApplicationInfo(packageName, 0)
@@ -30,7 +30,7 @@ object NewAppNotification {
             .setSmallIcon(R.drawable.ic_ac_unit)
             .setLargeIcon(app.loadIcon(packageManager).toBitmap())
             .setContentTitle(context.getString(R.string.new_app_title, app.loadLabel(packageManager)))
-            .setContentText(context.getString(R.string.new_app_body))
+            .setContentText(context.getString(if (isBasic) R.string.new_app_body_basic else R.string.new_app_body))
             .addAction(R.drawable.ic_add, context.getString(R.string.new_app_add), add)
             .setAutoCancel(true)
             .build()

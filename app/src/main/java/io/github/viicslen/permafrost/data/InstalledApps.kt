@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings.Secure
 import android.telecom.TelecomManager
 import androidx.core.content.ContextCompat
@@ -26,7 +27,10 @@ data class InstalledApp(
     val packageName: String,
     val label: String,
     val isSystem: Boolean,
-    val isFrozen: Boolean,
+    /** Paused by root or Shizuku. */
+    val isSuspended: Boolean,
+    /** Force-stopped, or not opened since it was installed. */
+    val isStopped: Boolean,
     val protection: Protection?,
 )
 
@@ -49,6 +53,8 @@ class InstalledApps(private val context: Context) {
         val packages = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_RESTARTED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) addAction(Intent.ACTION_PACKAGE_UNSTOPPED)
             addDataScheme("package")
         }
         ContextCompat.registerReceiver(context, receiver, suspension, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -66,7 +72,8 @@ class InstalledApps(private val context: Context) {
                     packageName = info.packageName,
                     label = info.loadLabel(packageManager).toString(),
                     isSystem = info.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-                    isFrozen = info.flags and ApplicationInfo.FLAG_SUSPENDED != 0,
+                    isSuspended = info.flags and ApplicationInfo.FLAG_SUSPENDED != 0,
+                    isStopped = info.flags and ApplicationInfo.FLAG_STOPPED != 0,
                     protection = protections[info.packageName],
                 )
             }

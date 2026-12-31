@@ -60,6 +60,12 @@ fun SetupScreen(onChoose: (Access) -> Unit) {
                 body = stringResource(R.string.access_shizuku_body),
                 index = 1,
             ) { onChoose(Access.SHIZUKU) }
+            AccessOption(
+                icon = R.drawable.ic_apps,
+                title = stringResource(R.string.access_basic),
+                body = stringResource(R.string.access_basic_body),
+                index = 2,
+            ) { onChoose(Access.BASIC) }
         }
     }
 }
@@ -68,7 +74,7 @@ fun SetupScreen(onChoose: (Access) -> Unit) {
 private fun AccessOption(@DrawableRes icon: Int, title: String, body: String, index: Int, onClick: () -> Unit) {
     SegmentedListItem(
         onClick = onClick,
-        shapes = ListItemDefaults.segmentedShapes(index, 2),
+        shapes = ListItemDefaults.segmentedShapes(index, 3),
         colors = quietListColors(),
         leadingContent = { Symbol(icon) },
         supportingContent = { Text(body) },

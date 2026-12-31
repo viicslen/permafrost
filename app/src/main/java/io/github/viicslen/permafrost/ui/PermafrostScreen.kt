@@ -99,7 +99,7 @@ private fun Tabs(state: UiState, viewModel: PermafrostViewModel, snackbar: Snack
     }
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            Tab.entries.forEach { tab ->
+            Tab.entries.filter { it != Tab.ACTIVITY || !state.isBasic }.forEach { tab ->
                 item(
                     selected = backStack.lastOrNull() == tab.key,
                     onClick = {

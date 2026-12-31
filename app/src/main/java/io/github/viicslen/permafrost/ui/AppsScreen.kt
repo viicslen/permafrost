@@ -46,7 +46,7 @@ import io.github.viicslen.permafrost.engine.EngineState
 fun AppsScreen(state: UiState, viewModel: PermafrostViewModel, snackbar: SnackbarHostState, onAdd: () -> Unit) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var openPackage by rememberSaveable { mutableStateOf<String?>(null) }
-    val (frozen, unfrozen) = state.listed.partition { it.app.isFrozen }
+    val (frozen, unfrozen) = state.listed.partition { it.isFrozen }
     val ready = state.engine is EngineState.Ready
 
     Scaffold(
@@ -80,7 +80,8 @@ fun AppsScreen(state: UiState, viewModel: PermafrostViewModel, snackbar: Snackba
                 is EngineState.Ready -> Unit
             }
             if (state.listed.isEmpty()) {
-                EmptyState(R.drawable.ic_ac_unit, stringResource(R.string.apps_empty), stringResource(R.string.apps_empty_body)) {
+                val emptyBody = if (state.isBasic) R.string.apps_empty_body_basic else R.string.apps_empty_body
+                EmptyState(R.drawable.ic_ac_unit, stringResource(R.string.apps_empty), stringResource(emptyBody)) {
                     if (ready) {
                         Button(onClick = onAdd, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.add_apps)) }
                     }
@@ -99,28 +100,31 @@ fun AppsScreen(state: UiState, viewModel: PermafrostViewModel, snackbar: Snackba
                             modifier = Modifier.weight(1f),
                             enabled = ready && unfrozen.isNotEmpty(),
                         ) { Text(stringResource(R.string.freeze_all)) }
-                        FilledTonalButton(
-                            onClick = { viewModel.unfreeze(frozen.map { it.app.packageName }) },
-                            shapes = ButtonDefaults.shapes(),
-                            modifier = Modifier.weight(1f),
-                            enabled = ready && frozen.isNotEmpty(),
-                        ) { Text(stringResource(R.string.unfreeze_all)) }
+                        if (!state.isBasic) {
+                            FilledTonalButton(
+                                onClick = { viewModel.unfreeze(frozen.map { it.app.packageName }) },
+                                shapes = ButtonDefaults.shapes(),
+                                modifier = Modifier.weight(1f),
+                                enabled = ready && frozen.isNotEmpty(),
+                            ) { Text(stringResource(R.string.unfreeze_all)) }
+                        }
                     }
                 }
-                section(R.string.section_unfrozen, unfrozen, ready, viewModel) { openPackage = it }
-                section(R.string.section_frozen, frozen, ready, viewModel) { openPackage = it }
+                section(R.string.section_unfrozen, unfrozen, state.isBasic, ready, viewModel) { openPackage = it }
+                section(R.string.section_frozen, frozen, state.isBasic, ready, viewModel) { openPackage = it }
             }
         }
     }
 
     state.listed.firstOrNull { it.app.packageName == openPackage }?.let { listed ->
-        AppSheet(listed, ready, viewModel, onDismiss = { openPackage = null })
+        AppSheet(listed, state.isBasic, ready, viewModel, onDismiss = { openPackage = null })
     }
 }
 
 private fun LazyListScope.section(
     title: Int,
     apps: List<ListedApp>,
+    isBasic: Boolean,
     ready: Boolean,
     viewModel: PermafrostViewModel,
     onOpen: (String) -> Unit,
@@ -135,11 +139,11 @@ private fun LazyListScope.section(
             modifier = Modifier.animateItem(),
             colors = quietListColors(),
             verticalAlignment = Alignment.CenterVertically,
-            leadingContent = { AppIcon(app.packageName, app.isFrozen) },
-            supportingContent = if (listed.managed.autoFreeze) null else {
+            leadingContent = { AppIcon(app.packageName, listed.isFrozen) },
+            supportingContent = if (isBasic || listed.managed.autoFreeze) null else {
                 { Text(stringResource(R.string.stays_unfrozen)) }
             },
-            trailingContent = { FreezeToggle(app.label, app.isFrozen, ready) { freeze ->
+            trailingContent = { FreezeToggle(app.label, listed.isFrozen, ready && !(isBasic && listed.isFrozen)) { freeze ->
                 val packages = listOf(app.packageName)
                 if (freeze) viewModel.freeze(packages) else viewModel.unfreeze(packages)
             } },
@@ -162,7 +166,13 @@ private fun FreezeToggle(label: String, frozen: Boolean, enabled: Boolean, onCha
 }
 
 @Composable
-private fun AppSheet(listed: ListedApp, ready: Boolean, viewModel: PermafrostViewModel, onDismiss: () -> Unit) {
+private fun AppSheet(
+    listed: ListedApp,
+    isBasic: Boolean,
+    ready: Boolean,
+    viewModel: PermafrostViewModel,
+    onDismiss: () -> Unit,
+) {
     val app = listed.app
     val managed = listed.managed
     var listeners by remember(app.packageName) { mutableStateOf(emptyList<String>()) }
@@ -170,16 +180,20 @@ private fun AppSheet(listed: ListedApp, ready: Boolean, viewModel: PermafrostVie
         if (ready) listeners = viewModel.notificationListeners(app.packageName)
     }
     val allListeners = (listeners + managed.disabledListeners).distinct()
-    val rows = if (allListeners.isEmpty()) 3 else 4
+    val rows = when {
+        isBasic -> 1
+        allListeners.isEmpty() -> 3
+        else -> 4
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             Row(Modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                AppIcon(app.packageName, app.isFrozen, 56.dp)
+                AppIcon(app.packageName, listed.isFrozen, 56.dp)
                 Column {
                     Text(app.label, style = MaterialTheme.typography.headlineSmallEmphasized)
                     Text(
-                        text = stringResource(if (app.isFrozen) R.string.section_frozen else R.string.section_unfrozen),
+                        text = stringResource(if (listed.isFrozen) R.string.section_frozen else R.string.section_unfrozen),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -197,37 +211,39 @@ private fun AppSheet(listed: ListedApp, ready: Boolean, viewModel: PermafrostVie
                 FilledTonalButton(
                     onClick = {
                         val packages = listOf(app.packageName)
-                        if (app.isFrozen) viewModel.unfreeze(packages) else viewModel.freeze(packages)
+                        if (listed.isFrozen) viewModel.unfreeze(packages) else viewModel.freeze(packages)
                     },
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f),
-                    enabled = ready,
-                ) { Text(stringResource(if (app.isFrozen) R.string.unfreeze else R.string.freeze)) }
+                    enabled = ready && !(isBasic && listed.isFrozen),
+                ) { Text(stringResource(if (listed.isFrozen && !isBasic) R.string.unfreeze else R.string.freeze)) }
             }
-            SwitchRow(
-                title = stringResource(R.string.auto_freeze),
-                body = stringResource(R.string.auto_freeze_body),
-                checked = managed.autoFreeze,
-                index = 0,
-                count = rows,
-            ) { on -> viewModel.change { it.updateApp(app.packageName) { app -> app.copy(autoFreeze = on) } } }
-            SwitchRow(
-                title = stringResource(R.string.limit_background),
-                body = stringResource(R.string.limit_background_body),
-                checked = managed.limitBackground,
-                index = 1,
-                count = rows,
-                enabled = ready,
-            ) { viewModel.setLimitBackground(app.packageName, it) }
-            if (allListeners.isNotEmpty()) {
+            if (!isBasic) {
                 SwitchRow(
-                    title = stringResource(R.string.notification_access),
-                    body = stringResource(R.string.notification_access_body),
-                    checked = managed.disabledListeners.isEmpty(),
-                    index = 2,
+                    title = stringResource(R.string.auto_freeze),
+                    body = stringResource(R.string.auto_freeze_body),
+                    checked = managed.autoFreeze,
+                    index = 0,
+                    count = rows,
+                ) { on -> viewModel.change { it.updateApp(app.packageName) { app -> app.copy(autoFreeze = on) } } }
+                SwitchRow(
+                    title = stringResource(R.string.limit_background),
+                    body = stringResource(R.string.limit_background_body),
+                    checked = managed.limitBackground,
+                    index = 1,
                     count = rows,
                     enabled = ready,
-                ) { viewModel.setNotificationAccess(app.packageName, allListeners, it) }
+                ) { viewModel.setLimitBackground(app.packageName, it) }
+                if (allListeners.isNotEmpty()) {
+                    SwitchRow(
+                        title = stringResource(R.string.notification_access),
+                        body = stringResource(R.string.notification_access_body),
+                        checked = managed.disabledListeners.isEmpty(),
+                        index = 2,
+                        count = rows,
+                        enabled = ready,
+                    ) { viewModel.setNotificationAccess(app.packageName, allListeners, it) }
+                }
             }
             SegmentedListItem(
                 onClick = {
@@ -237,7 +253,7 @@ private fun AppSheet(listed: ListedApp, ready: Boolean, viewModel: PermafrostVie
                 shapes = ListItemDefaults.segmentedShapes(rows - 1, rows),
                 enabled = ready,
                 colors = quietListColors(),
-                supportingContent = { Text(stringResource(R.string.remove_app_body)) },
+                supportingContent = { Text(stringResource(if (isBasic) R.string.remove_app_body_basic else R.string.remove_app_body)) },
                 trailingContent = { Symbol(R.drawable.ic_delete) },
                 content = { Text(stringResource(R.string.remove_app)) },
             )

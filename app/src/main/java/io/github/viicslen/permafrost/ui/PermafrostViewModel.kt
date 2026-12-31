@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class ListedApp(val app: InstalledApp, val managed: ManagedApp)
+data class ListedApp(val app: InstalledApp, val managed: ManagedApp, val isFrozen: Boolean)
 
 data class UiState(
     val settings: Settings,
@@ -32,8 +32,11 @@ data class UiState(
 ) {
     private val byPackage = installed.associateBy { it.packageName }
 
+    /** Basic mode can only stop apps, so most options don't apply to it. */
+    val isBasic = settings.access == Access.BASIC
+
     val listed = settings.apps
-        .mapNotNull { managed -> byPackage[managed.packageName]?.let { ListedApp(it, managed) } }
+        .mapNotNull { managed -> byPackage[managed.packageName]?.let { ListedApp(it, managed, it.isSuspended || isBasic && it.isStopped) } }
         .sortedBy { it.app.label.lowercase() }
 
     fun label(packageName: String) = byPackage[packageName]?.label ?: packageName
@@ -55,7 +58,9 @@ class PermafrostViewModel(application: Application) : AndroidViewModel(applicati
         ::UiState,
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun chooseAccess(access: Access) = change { it.copy(access = access) }
+    fun chooseAccess(access: Access) {
+        viewModelScope.launch { repository.chooseAccess(access) }
+    }
 
     fun change(update: (Settings) -> Settings) {
         viewModelScope.launch { repository.update(update) }
@@ -107,7 +112,10 @@ class PermafrostViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private suspend fun reportNotFrozen(failed: List<String>) {
-        if (failed.isNotEmpty()) messageChannel.send(Message(R.string.message_not_frozen, labels(failed)))
+        if (failed.isNotEmpty()) messageChannel.send(Message(
+            if (state.value?.isBasic == true) R.string.message_not_frozen_basic else R.string.message_not_frozen,
+            labels(failed),
+        ))
     }
 
     private fun labels(packages: List<String>) = packages.joinToString { state.value?.label(it) ?: it }

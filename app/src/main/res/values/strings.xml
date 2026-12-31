@@ -8,11 +8,15 @@
     <string name="back">Back</string>
 
     <string name="setup_title">Choose How to Freeze Apps</string>
-    <string name="setup_body">Android only lets root or Shizuku freeze other apps. You can switch later in Settings.</string>
+    <string name="setup_body">Root and Shizuku freeze apps when you lock your phone. Basic freezes them when you tap a button. You can switch later in Settings.</string>
     <string name="access_root">Root</string>
     <string name="access_root_body">Works on its own and starts after every reboot. Allow Permafrost in your root manager first, because some managers don’t ask.</string>
     <string name="access_shizuku">Shizuku</string>
     <string name="access_shizuku_body">Works without root. If you start Shizuku with wireless debugging, you may need to start it again after a reboot.</string>
+
+    <string name="access_basic">Basic</string>
+    <string name="access_basic_body">Works without root or Shizuku. Permafrost taps Force Stop in each app’s settings for you, while your phone is unlocked.</string>
+    <string name="service_description">Freezes apps without root or Shizuku. When you freeze an app, Permafrost opens its page in Android’s settings and taps Force Stop. It only uses Android’s settings screens.</string>
 
     <string name="problem_root_denied">Permafrost doesn’t have root access</string>
     <string name="problem_root_denied_body">Allow Permafrost in your root manager, then try again.</string>
@@ -24,6 +28,10 @@
     <string name="problem_shizuku_denied_body">Allow Permafrost in Shizuku’s list of apps, then try again.</string>
     <string name="problem_disconnected">Permafrost lost its connection</string>
     <string name="problem_disconnected_body">Frozen apps stay frozen. Reconnect to change them.</string>
+    <string name="problem_service_off">Permafrost’s accessibility service is off</string>
+    <string name="problem_service_off_body">Turn on Permafrost in Android’s accessibility settings. If Android blocks it, open App Info, tap ⋮, then Allow Restricted Settings. Android always blocks it while Advanced Protection is on.</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="app_info">App Info</string>
     <string name="try_again">Try Again</string>
 
     <string name="apps_summary">%1$d of %2$d frozen</string>
@@ -38,6 +46,7 @@
     <string name="add_apps">Add Apps</string>
     <string name="apps_empty">No Apps Yet</string>
     <string name="apps_empty_body">Apps you add here freeze when you lock your phone. Their icons stay in the app drawer.</string>
+    <string name="apps_empty_body_basic">Apps you add here freeze when you tap Freeze All. Their icons stay in the app drawer, and opening one unfreezes it.</string>
     <string name="stays_unfrozen">Only freezes when you tap Freeze</string>
 
     <string name="open">Open</string>
@@ -49,6 +58,7 @@
     <string name="notification_access_body">Lets this app read your notifications, so Android may restart it while it’s frozen</string>
     <string name="remove_app">Remove from List</string>
     <string name="remove_app_body">Unfreezes the app and restores its background and notification settings</string>
+    <string name="remove_app_body_basic">Takes the app off your list</string>
 
     <string name="search_apps">Search apps</string>
     <string name="clear_search">Clear search</string>
@@ -88,6 +98,7 @@
     <string name="settings_access_ready_root">Connected with root</string>
     <string name="settings_access_ready_shizuku">Connected through Shizuku</string>
     <string name="settings_access_ready_shizuku_root">Connected through Shizuku with root</string>
+    <string name="settings_access_ready_basic">Connected through accessibility. Apps freeze when you tap Freeze or Freeze All, and opening one unfreezes it.</string>
     <string name="settings_automatic">Automatic Freezing</string>
     <string name="freeze_on_lock">Freeze When Locked</string>
     <string name="freeze_on_lock_body">Freezes your apps again after the screen turns off</string>
@@ -101,11 +112,13 @@
     <string name="new_apps_ask">Ask</string>
     <string name="new_apps_skip">Don’t Add</string>
     <string name="new_apps_add_body">Permafrost adds every app you install. It freezes the next time you lock your phone.</string>
+    <string name="new_apps_add_body_basic">Permafrost adds every app you install. It freezes the next time you tap Freeze All.</string>
     <string name="new_apps_ask_body">Permafrost sends you a notification when you install an app.</string>
     <string name="new_apps_ask_blocked">Permafrost can’t ask because its notifications are off. Turn them on in Android’s settings.</string>
     <string name="new_apps_skip_body">New apps stay off your list until you add them.</string>
     <string name="new_app_title">Add %1$s to Permafrost?</string>
     <string name="new_app_body">It freezes the next time you lock your phone.</string>
+    <string name="new_app_body_basic">It freezes the next time you tap Freeze All.</string>
     <string name="new_app_add">Add</string>
     <string name="settings_watcher">When a Frozen App Starts</string>
     <string name="watcher_off">Ignore It</string>
@@ -116,6 +129,7 @@
     <string name="watcher_stop_body">Permafrost stops the app and adds it to Activity. After 3 stops in 10 minutes, it leaves the app running.</string>
 
     <string name="message_not_frozen">Android didn’t allow freezing %1$s</string>
+    <string name="message_not_frozen_basic">Couldn’t freeze %1$s. Keep your phone unlocked and don’t touch the screen until it’s done.</string>
     <string name="message_not_unfrozen">Couldn’t unfreeze %1$s. Tap its icon in the app drawer, then Unpause App.</string>
     <string name="message_no_engine">Permafrost isn’t connected. Check Access in Settings.</string>
     <string name="message_cannot_open">%1$s has no screen to open</string>

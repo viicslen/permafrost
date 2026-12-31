@@ -7,6 +7,7 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.os.PersistableBundle
+import io.github.viicslen.permafrost.data.Access
 import io.github.viicslen.permafrost.data.EngineUnavailableException
 import io.github.viicslen.permafrost.data.NewApps
 import io.github.viicslen.permafrost.permafrost
@@ -40,9 +41,10 @@ class EngineJob : JobService() {
 
     private suspend fun handleNewApp(packageName: String) {
         if (!permafrost.installedApps.isWorthFreezing(packageName)) return
-        when (permafrost.repository.settings.filterNotNull().first().newApps) {
+        val settings = permafrost.repository.settings.filterNotNull().first()
+        when (settings.newApps) {
             NewApps.ADD -> addApp(packageName)
-            NewApps.ASK -> NewAppNotification.show(this, packageName)
+            NewApps.ASK -> NewAppNotification.show(this, packageName, settings.access == Access.BASIC)
             NewApps.SKIP -> Unit
         }
     }

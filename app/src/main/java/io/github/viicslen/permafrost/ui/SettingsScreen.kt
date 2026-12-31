@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.viicslen.permafrost.R
 import io.github.viicslen.permafrost.data.Access
 import io.github.viicslen.permafrost.data.NewApps
+import io.github.viicslen.permafrost.data.Settings
 import io.github.viicslen.permafrost.engine.EngineState
 import io.github.viicslen.permafrost.engine.WatcherMode
 
@@ -63,9 +64,9 @@ fun SettingsScreen(state: UiState, viewModel: PermafrostViewModel) {
         ) {
             SectionHeader(stringResource(R.string.settings_access))
             Choice(
-                options = listOf(Access.ROOT, Access.SHIZUKU),
+                options = Access.entries - Access.UNSET,
                 selected = settings.access,
-                label = { stringResource(if (it == Access.ROOT) R.string.access_root else R.string.access_shizuku) },
+                label = { stringResource(it.label()) },
                 onSelect = viewModel::chooseAccess,
             )
             when (val engine = state.engine) {
@@ -74,56 +75,65 @@ fun SettingsScreen(state: UiState, viewModel: PermafrostViewModel) {
                 EngineState.Connecting -> LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
             }
 
-            SectionHeader(stringResource(R.string.settings_automatic))
-            val rows = if (settings.freezeOnLock) 3 else 1
-            SwitchRow(
-                title = stringResource(R.string.freeze_on_lock),
-                body = stringResource(R.string.freeze_on_lock_body),
-                checked = settings.freezeOnLock,
-                index = 0,
-                count = rows,
-            ) { on -> viewModel.change { it.copy(freezeOnLock = on) } }
-            if (settings.freezeOnLock) {
-                SwitchRow(
-                    title = stringResource(R.string.skip_active),
-                    body = stringResource(R.string.skip_active_body),
-                    checked = settings.skipActive,
-                    index = 1,
-                    count = rows,
-                ) { on -> viewModel.change { it.copy(skipActive = on) } }
-                SegmentedListItem(
-                    shapes = ListItemDefaults.segmentedShapes(2, rows),
-                    colors = quietListColors(),
-                    supportingContent = {
-                        Choice(
-                            options = lockDelays,
-                            selected = settings.lockDelayMinutes,
-                            label = {
-                                if (it == 0) stringResource(R.string.delay_none) else stringResource(R.string.delay_minutes, it)
-                            },
-                            onSelect = { minutes -> viewModel.change { it.copy(lockDelayMinutes = minutes) } },
-                        )
-                    },
-                    content = { Text(stringResource(R.string.lock_delay)) },
-                )
-            }
+            if (!state.isBasic) AutomaticSection(settings, viewModel)
+            NewAppsSection(settings.newApps, state.isBasic) { choice -> viewModel.change { it.copy(newApps = choice) } }
 
-            NewAppsSection(settings.newApps) { choice -> viewModel.change { it.copy(newApps = choice) } }
-
-            SectionHeader(stringResource(R.string.settings_watcher))
-            Choice(
-                options = WatcherMode.entries,
-                selected = settings.watcher,
-                label = { stringResource(it.label()) },
-                onSelect = { mode -> viewModel.change { it.copy(watcher = mode) } },
-            )
-            Caption(stringResource(settings.watcher.body()))
+            if (!state.isBasic) WatcherSection(settings.watcher, viewModel)
         }
     }
 }
 
 @Composable
-private fun NewAppsSection(selected: NewApps, onSelect: (NewApps) -> Unit) {
+private fun AutomaticSection(settings: Settings, viewModel: PermafrostViewModel) {
+    SectionHeader(stringResource(R.string.settings_automatic))
+    val rows = if (settings.freezeOnLock) 3 else 1
+    SwitchRow(
+        title = stringResource(R.string.freeze_on_lock),
+        body = stringResource(R.string.freeze_on_lock_body),
+        checked = settings.freezeOnLock,
+        index = 0,
+        count = rows,
+    ) { on -> viewModel.change { it.copy(freezeOnLock = on) } }
+    if (settings.freezeOnLock) {
+        SwitchRow(
+            title = stringResource(R.string.skip_active),
+            body = stringResource(R.string.skip_active_body),
+            checked = settings.skipActive,
+            index = 1,
+            count = rows,
+        ) { on -> viewModel.change { it.copy(skipActive = on) } }
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(2, rows),
+            colors = quietListColors(),
+            supportingContent = {
+                Choice(
+                    options = lockDelays,
+                    selected = settings.lockDelayMinutes,
+                    label = {
+                        if (it == 0) stringResource(R.string.delay_none) else stringResource(R.string.delay_minutes, it)
+                    },
+                    onSelect = { minutes -> viewModel.change { it.copy(lockDelayMinutes = minutes) } },
+                )
+            },
+            content = { Text(stringResource(R.string.lock_delay)) },
+        )
+    }
+}
+
+@Composable
+private fun WatcherSection(selected: WatcherMode, viewModel: PermafrostViewModel) {
+    SectionHeader(stringResource(R.string.settings_watcher))
+    Choice(
+        options = WatcherMode.entries,
+        selected = selected,
+        label = { stringResource(it.label()) },
+        onSelect = { mode -> viewModel.change { it.copy(watcher = mode) } },
+    )
+    Caption(stringResource(selected.body()))
+}
+
+@Composable
+private fun NewAppsSection(selected: NewApps, isBasic: Boolean, onSelect: (NewApps) -> Unit) {
     val context = LocalContext.current
     var canNotify by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
     LifecycleResumeEffect(Unit) {
@@ -144,8 +154,14 @@ private fun NewAppsSection(selected: NewApps, onSelect: (NewApps) -> Unit) {
             onSelect(choice)
         },
     )
-    val body = if (selected == NewApps.ASK && !canNotify) R.string.new_apps_ask_blocked else selected.body()
+    val body = if (selected == NewApps.ASK && !canNotify) R.string.new_apps_ask_blocked else selected.body(isBasic)
     Caption(stringResource(body))
+}
+
+private fun Access.label() = when (this) {
+    Access.UNSET, Access.BASIC -> R.string.access_basic
+    Access.ROOT -> R.string.access_root
+    Access.SHIZUKU -> R.string.access_shizuku
 }
 
 private fun NewApps.label() = when (this) {
@@ -154,8 +170,8 @@ private fun NewApps.label() = when (this) {
     NewApps.SKIP -> R.string.new_apps_skip
 }
 
-private fun NewApps.body() = when (this) {
-    NewApps.ADD -> R.string.new_apps_add_body
+private fun NewApps.body(isBasic: Boolean) = when (this) {
+    NewApps.ADD -> if (isBasic) R.string.new_apps_add_body_basic else R.string.new_apps_add_body
     NewApps.ASK -> R.string.new_apps_ask_body
     NewApps.SKIP -> R.string.new_apps_skip_body
 }
@@ -164,6 +180,7 @@ private fun NewApps.body() = when (this) {
 private fun EngineState.Ready.text() = stringResource(
     when {
         access == Access.ROOT -> R.string.settings_access_ready_root
+        access == Access.BASIC -> R.string.settings_access_ready_basic
         uid == 0 -> R.string.settings_access_ready_shizuku_root
         else -> R.string.settings_access_ready_shizuku
     },

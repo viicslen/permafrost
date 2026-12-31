@@ -1,16 +1,20 @@
 package io.github.viicslen.permafrost.engine
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
+import android.os.Process
 import android.os.RemoteException
+import android.view.accessibility.AccessibilityManager
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ipc.RootService
 import io.github.viicslen.permafrost.BuildConfig
 import io.github.viicslen.permafrost.data.Access
+import io.github.viicslen.permafrost.system.ForceStopService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
-enum class AccessProblem { NOT_SET_UP, ROOT_DENIED, SHIZUKU_MISSING, SHIZUKU_STOPPED, SHIZUKU_DENIED, DISCONNECTED }
+enum class AccessProblem { NOT_SET_UP, ROOT_DENIED, SHIZUKU_MISSING, SHIZUKU_STOPPED, SHIZUKU_DENIED, SERVICE_OFF, DISCONNECTED }
 
 sealed interface EngineState {
     data object Connecting : EngineState
@@ -51,6 +55,24 @@ class EngineClient(private val context: Context) {
             Access.UNSET -> fail(AccessProblem.NOT_SET_UP)
             Access.ROOT -> connectRoot()
             Access.SHIZUKU -> connectShizuku()
+            Access.BASIC -> connectBasic()
+        }
+    }
+
+    /** Android starts and stops the accessibility service, so the connection follows it. */
+    suspend fun onForceStopServiceChanged() = withContext(Dispatchers.Main) {
+        if (access == Access.BASIC) connectBasic()
+    }
+
+    private fun connectBasic() {
+        val service = ForceStopService.current.value
+        val enabled = context.getSystemService(AccessibilityManager::class.java)
+            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { it.resolveInfo.serviceInfo.packageName == context.packageName }
+        mutableState.value = when {
+            service != null -> EngineState.Ready(BasicEngine(context, service), Access.BASIC, Process.myUid())
+            enabled -> EngineState.Connecting
+            else -> EngineState.Unavailable(AccessProblem.SERVICE_OFF)
         }
     }
 

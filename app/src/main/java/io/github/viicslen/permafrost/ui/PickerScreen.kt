@@ -47,7 +47,7 @@ import io.github.viicslen.permafrost.data.Protection
 
 private enum class Filter(@param:StringRes val label: Int, val matches: (InstalledApp) -> Boolean) {
     YOURS(R.string.filter_yours, { !it.isSystem }),
-    PAUSED(R.string.filter_paused, { it.isFrozen }),
+    PAUSED(R.string.filter_paused, { it.isSuspended }),
     SYSTEM(R.string.filter_system, { it.isSystem }),
 }
 
