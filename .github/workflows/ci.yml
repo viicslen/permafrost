@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # All a release PR changes. GitHub holds its checks for approval, because a bot opened it.
+    paths-ignore: [CHANGELOG.md, version.txt, .release-please-manifest.json]
 
 permissions:
   contents: read
