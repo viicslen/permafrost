@@ -84,6 +84,11 @@ It follows Android's event log instead of checking on a timer, so it stays idle 
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers building, testing, releasing and where things are in the code.
 
+## Credits
+
+The interface is inspired by [Essentials](https://github.com/sameerasw/essentials), created by
+[sameerasw](https://github.com/sameerasw).
+
 ## License
 
 [MIT](LICENSE). The app includes the [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex) font under the
