@@ -68,3 +68,7 @@ Debug builds install as a separate app, "Permafrost Debug". Don't let both manag
 ```bash
 adb shell content query --uri content://io.github.viicslen.permafrost.dummy
 ```
+
+## License
+
+[MIT](LICENSE)
